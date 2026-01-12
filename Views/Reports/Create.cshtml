@@ -52,6 +52,30 @@
 
                         <hr class="my-4" />
 
+                        <!-- İNDİRİLEBİLİR Mİ? -->
+                        <div class="alert alert-warning">
+                            <h5 class="alert-heading">📥 İndirme Ayarları</h5>
+                            <p class="mb-3">Bu raporun Excel ve Word formatında indirilebilir olup olmayacağını seçin:</p>
+                            
+                            <div class="form-check form-switch">
+                                <input asp-for="IsExportable" 
+                                       class="form-check-input" 
+                                       type="checkbox" 
+                                       role="switch"
+                                       id="isExportableSwitch"
+                                       checked />
+                                <label class="form-check-label" for="isExportableSwitch">
+                                    <strong>Bu rapor indirilebilir olsun</strong>
+                                </label>
+                            </div>
+                            <small class="text-muted d-block mt-2">
+                                ✅ İşaretliyse: Rapor Excel ve Word olarak indirilebilir<br>
+                                ❌ İşaretsizse: Rapor görüntülenebilir ama indirilemez (örn: taslak raporlar)
+                            </small>
+                        </div>
+
+                        <hr class="my-4" />
+
                         <div class="d-flex justify-content-between">
                             <a asp-action="Index" class="btn btn-secondary">
                                 ⬅️ Geri Dön

@@ -1,9 +1,7 @@
 @model IEnumerable<LabReportApp.Models.LabReport>
-@using LabReportApp.ViewModels
 
 @{
     ViewData["Title"] = "Laboratuvar Raporları";
-    var exportOptions = ViewBag.ExportOptions as ReportExportOptions;
 }
 
 <div class="container mt-4">
@@ -16,7 +14,7 @@
         </a>
     </div>
 
-    <!-- BAŞARI MESAJI -->
+    <!-- BAŞARI/HATA MESAJLARI -->
     @if (TempData["SuccessMessage"] != null)
     {
         <div class="alert alert-success alert-dismissible fade show" role="alert">
@@ -24,160 +22,116 @@
             <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
         </div>
     }
+    @if (TempData["ErrorMessage"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            <strong>❌ Hata!</strong> @TempData["ErrorMessage"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
 
-    <!-- RAPORLAR TABLOSU -->
+    <!-- İSTATİSTİKLER -->
     @if (Model != null && Model.Any())
     {
-        <div class="table-responsive">
-            <table class="table table-striped table-hover table-bordered" id="reportsTable">
-                <thead class="table-dark">
-                    <tr>
-                        <th class="col-id">ID</th>
-                        <th class="col-student">Öğrenci Adı</th>
-                        <th class="col-experiment">Deney Adı</th>
-                        <th class="col-date">Tarih</th>
-                        <th class="col-grade">Not</th>
-                        <th class="col-content">Rapor Metni (Özet)</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (var report in Model)
-                    {
-                        <tr>
-                            <td class="col-id">@report.Id</td>
-                            <td class="col-student">@report.StudentName</td>
-                            <td class="col-experiment">@report.ExperimentName</td>
-                            <td class="col-date">@report.Date.ToString("dd.MM.yyyy")</td>
-                            <td class="col-grade">
-                                <span class="badge bg-info">@report.Grade</span>
-                            </td>
-                            <td class="col-content">
+        <div class="alert alert-info mb-4">
+            <div class="row text-center">
+                <div class="col-md-4">
+                    <h5>📊 Toplam Rapor</h5>
+                    <h3>@ViewBag.TotalReports</h3>
+                </div>
+                <div class="col-md-4">
+                    <h5>✅ İndirilebilir</h5>
+                    <h3>@ViewBag.ExportableReports</h3>
+                </div>
+                <div class="col-md-4">
+                    <h5>🔒 İndirilemez</h5>
+                    <h3>@ViewBag.NonExportableReports</h3>
+                </div>
+            </div>
+        </div>
+
+        <!-- RAPORLAR (KART FORMATINDA) -->
+        <div class="row">
+            @foreach (var report in Model)
+            {
+                <div class="col-md-6 mb-4">
+                    <div class="card h-100 shadow-sm @(!report.IsExportable ? "border-secondary" : "")">
+                        <div class="card-header @(report.IsExportable ? "bg-primary text-white" : "bg-secondary text-white")">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <h5 class="mb-0">
+                                    @if (report.IsExportable)
+                                    {
+                                        <span>📄</span>
+                                    }
+                                    else
+                                    {
+                                        <span>🔒</span>
+                                    }
+                                    Rapor #@report.Id
+                                </h5>
+                                <span class="badge @(report.IsExportable ? "bg-success" : "bg-dark")">
+                                    @(report.IsExportable ? "İndirilebilir" : "İndirilemez")
+                                </span>
+                            </div>
+                        </div>
+                        <div class="card-body">
+                            <h6 class="card-subtitle mb-2 text-muted">👤 Öğrenci</h6>
+                            <p class="card-text"><strong>@report.StudentName</strong></p>
+
+                            <h6 class="card-subtitle mb-2 text-muted">🧪 Deney</h6>
+                            <p class="card-text"><strong>@report.ExperimentName</strong></p>
+
+                            <div class="row mb-2">
+                                <div class="col-6">
+                                    <h6 class="card-subtitle mb-2 text-muted">📅 Tarih</h6>
+                                    <p class="card-text">@report.Date.ToString("dd.MM.yyyy")</p>
+                                </div>
+                                <div class="col-6">
+                                    <h6 class="card-subtitle mb-2 text-muted">⭐ Not</h6>
+                                    <p class="card-text"><span class="badge bg-info fs-6">@report.Grade</span></p>
+                                </div>
+                            </div>
+
+                            <h6 class="card-subtitle mb-2 text-muted">📝 Rapor Özeti</h6>
+                            <p class="card-text">
                                 @if (!string.IsNullOrEmpty(report.Content))
                                 {
-                                    @(report.Content.Length > 80 
-                                        ? report.Content.Substring(0, 80) + "..." 
+                                    @(report.Content.Length > 150 
+                                        ? report.Content.Substring(0, 150) + "..." 
                                         : report.Content)
                                 }
                                 else
                                 {
-                                    <em class="text-muted">Rapor metni yok</em>
+                                    <em class="text-muted">Rapor metni bulunmuyor</em>
                                 }
-                            </td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
-        </div>
-
-        <div class="alert alert-info mt-3">
-            <strong>Toplam Rapor Sayısı:</strong> @Model.Count()
-        </div>
-
-        <hr class="my-5" />
-
-        <!-- EXCEL EXPORT SEÇENEKLERİ -->
-        <div class="card shadow">
-            <div class="card-header bg-success text-white">
-                <h3 class="mb-0">📊 Excel'e Aktarma Seçenekleri</h3>
-            </div>
-            <div class="card-body">
-                <p class="text-muted mb-3">
-                    Excel dosyasında hangi kolonların görüneceğini aşağıdan seçin:
-                </p>
-
-                <form asp-action="ExportToExcel" method="post">
-                    <div class="row">
-                        <div class="col-md-4">
-                            <div class="form-check mb-2">
-                                <input asp-for="@exportOptions.IncludeId" 
-                                       class="form-check-input column-toggle" 
-                                       type="checkbox" 
-                                       data-column="col-id"
-                                       checked />
-                                <label class="form-check-label" asp-for="@exportOptions.IncludeId">
-                                    <strong>ID</strong> (Rapor numarası)
-                                </label>
-                            </div>
-
-                            <div class="form-check mb-2">
-                                <input asp-for="@exportOptions.IncludeStudentName" 
-                                       class="form-check-input column-toggle" 
-                                       type="checkbox" 
-                                       data-column="col-student"
-                                       checked />
-                                <label class="form-check-label" asp-for="@exportOptions.IncludeStudentName">
-                                    <strong>Öğrenci Adı</strong>
-                                </label>
-                            </div>
+                            </p>
                         </div>
-
-                        <div class="col-md-4">
-                            <div class="form-check mb-2">
-                                <input asp-for="@exportOptions.IncludeExperimentName" 
-                                       class="form-check-input column-toggle" 
-                                       type="checkbox" 
-                                       data-column="col-experiment"
-                                       checked />
-                                <label class="form-check-label" asp-for="@exportOptions.IncludeExperimentName">
-                                    <strong>Deney Adı</strong>
-                                </label>
-                            </div>
-
-                            <div class="form-check mb-2">
-                                <input asp-for="@exportOptions.IncludeDate" 
-                                       class="form-check-input column-toggle" 
-                                       type="checkbox" 
-                                       data-column="col-date"
-                                       checked />
-                                <label class="form-check-label" asp-for="@exportOptions.IncludeDate">
-                                    <strong>Tarih</strong>
-                                </label>
-                            </div>
-                        </div>
-
-                        <div class="col-md-4">
-                            <div class="form-check mb-2">
-                                <input asp-for="@exportOptions.IncludeGrade" 
-                                       class="form-check-input column-toggle" 
-                                       type="checkbox" 
-                                       data-column="col-grade"
-                                       checked />
-                                <label class="form-check-label" asp-for="@exportOptions.IncludeGrade">
-                                    <strong>Not / Sonuç</strong>
-                                </label>
-                            </div>
-
-                            <div class="form-check mb-2">
-                                <input asp-for="@exportOptions.IncludeContent" 
-                                       class="form-check-input column-toggle" 
-                                       type="checkbox" 
-                                       data-column="col-content"
-                                       checked />
-                                <label class="form-check-label" asp-for="@exportOptions.IncludeContent">
-                                    <strong>Rapor Metni</strong> (Detaylı içerik)
-                                </label>
-                            </div>
+                        <div class="card-footer bg-light">
+                            @if (report.IsExportable)
+                            {
+                                <div class="btn-group w-100" role="group">
+                                    <a asp-action="ExportSingleToExcel" 
+                                       asp-route-id="@report.Id" 
+                                       class="btn btn-success">
+                                        📊 Excel İndir
+                                    </a>
+                                    <a asp-action="ExportSingleToWord" 
+                                       asp-route-id="@report.Id" 
+                                       class="btn btn-primary">
+                                        📄 Word İndir (Pages)
+                                    </a>
+                                </div>
+                            }
+                            else
+                            {
+                                <button class="btn btn-secondary w-100" disabled>
+                                    🔒 Bu rapor indirilemez
+                                </button>
+                            }
                         </div>
                     </div>
-
-                    <hr class="my-3" />
-
-                    <div class="d-grid gap-2">
-                        <button type="submit" class="btn btn-success btn-lg">
-                            📊 Seçili Kolonlarla Excel'e Aktar
-                        </button>
-                    </div>
-                </form>
-
-                <hr class="my-3" />
-
-                <!-- WORD EXPORT -->
-                <div class="d-grid">
-                    <a asp-action="ExportToWord" class="btn btn-primary btn-lg">
-                        📄 Word'e Aktar (Pages ile Açılabilir)
-                    </a>
                 </div>
-            </div>
+            }
         </div>
     }
     else
@@ -188,34 +142,3 @@
         </div>
     }
 </div>
-
-@section Scripts {
-<script>
-    // Checkbox değiştiğinde tablo kolonlarını göster/gizle
-    $(document).ready(function() {
-        $('.column-toggle').on('change', function() {
-            var columnClass = $(this).data('column');
-            var isChecked = $(this).is(':checked');
-            
-            // İlgili tüm kolonları göster/gizle
-            $('.' + columnClass).toggle(isChecked);
-            
-            // Animasyon efekti için
-            if (isChecked) {
-                $('.' + columnClass).fadeIn(300);
-            } else {
-                $('.' + columnClass).fadeOut(300);
-            }
-        });
-
-        // Sayfa yüklendiğinde başlık ekle
-        if ($('.column-toggle').length > 0) {
-            $('.card-header.bg-success').append(
-                '<small class="float-end" style="font-size: 0.85rem; opacity: 0.9;">' +
-                '💡 Checkbox\'ları tıklayarak tablodaki kolonları göster/gizle' +
-                '</small>'
-            );
-        }
-    });
-</script>
-}

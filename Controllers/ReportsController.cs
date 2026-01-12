@@ -21,7 +21,17 @@ namespace LabReportApp.Controllers
         // GET: Reports - Raporları Listele
         public async Task<IActionResult> Index()
         {
-            var reports = await _context.LabReports.OrderByDescending(x => x.Date).ToListAsync();
+            var reports = await _context.LabReports
+                .OrderByDescending(x => x.Date)
+                .ToListAsync();
+            
+            // İstatistikler
+            var exportableReports = reports.Count(x => x.IsExportable);
+            var nonExportableReports = reports.Count - exportableReports;
+            
+            ViewBag.TotalReports = reports.Count;
+            ViewBag.ExportableReports = exportableReports;
+            ViewBag.NonExportableReports = nonExportableReports;
             
             // Varsayılan export seçeneklerini view'a gönder
             ViewBag.ExportOptions = new ReportExportOptions();
@@ -180,7 +190,146 @@ namespace LabReportApp.Controllers
             }
         }
 
-        // 📄 WORD BELGESİNE AKTARMA FONKSİYONU (Pages ile açılabilir)
+        // 📊 TEK RAPORU EXCEL'E AKTAR
+        public async Task<IActionResult> ExportSingleToExcel(int id)
+        {
+            var report = await _context.LabReports.FindAsync(id);
+            
+            if (report == null)
+            {
+                return NotFound();
+            }
+
+            if (!report.IsExportable)
+            {
+                TempData["ErrorMessage"] = "Bu rapor Excel'e aktarılamaz.";
+                return RedirectToAction("Index");
+            }
+
+            using (var workbook = new XLWorkbook())
+            {
+                var worksheet = workbook.Worksheets.Add("Rapor Detayı");
+
+                // Başlık
+                worksheet.Cell(1, 1).Value = "LABORATUVAR RAPORU";
+                worksheet.Cell(1, 1).Style.Font.Bold = true;
+                worksheet.Cell(1, 1).Style.Font.FontSize = 16;
+                worksheet.Range(1, 1, 1, 2).Merge();
+
+                // Boş satır
+                int row = 3;
+
+                // Rapor Bilgileri
+                worksheet.Cell(row, 1).Value = "Rapor No:";
+                worksheet.Cell(row, 1).Style.Font.Bold = true;
+                worksheet.Cell(row, 2).Value = report.Id;
+                row++;
+
+                worksheet.Cell(row, 1).Value = "Öğrenci Adı:";
+                worksheet.Cell(row, 1).Style.Font.Bold = true;
+                worksheet.Cell(row, 2).Value = report.StudentName;
+                row++;
+
+                worksheet.Cell(row, 1).Value = "Deney Adı:";
+                worksheet.Cell(row, 1).Style.Font.Bold = true;
+                worksheet.Cell(row, 2).Value = report.ExperimentName;
+                row++;
+
+                worksheet.Cell(row, 1).Value = "Tarih:";
+                worksheet.Cell(row, 1).Style.Font.Bold = true;
+                worksheet.Cell(row, 2).Value = report.Date.ToString("dd.MM.yyyy");
+                row++;
+
+                worksheet.Cell(row, 1).Value = "Not:";
+                worksheet.Cell(row, 1).Style.Font.Bold = true;
+                worksheet.Cell(row, 2).Value = report.Grade;
+                row += 2;
+
+                // Rapor Metni
+                worksheet.Cell(row, 1).Value = "Rapor Metni:";
+                worksheet.Cell(row, 1).Style.Font.Bold = true;
+                row++;
+
+                worksheet.Cell(row, 1).Value = report.Content;
+                worksheet.Cell(row, 1).Style.Alignment.WrapText = true;
+                worksheet.Range(row, 1, row, 2).Merge();
+                
+                // Stil
+                worksheet.Column(1).Width = 20;
+                worksheet.Column(2).Width = 60;
+
+                using (var stream = new MemoryStream())
+                {
+                    workbook.SaveAs(stream);
+                    var content = stream.ToArray();
+                    string fileName = $"{report.StudentName}_{report.ExperimentName}_{DateTime.Now:yyyyMMdd}.xlsx";
+
+                    return File(
+                        content,
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                        fileName
+                    );
+                }
+            }
+        }
+
+        // 📄 TEK RAPORU WORD'E AKTAR (Pages ile açılabilir)
+        public async Task<IActionResult> ExportSingleToWord(int id)
+        {
+            var report = await _context.LabReports.FindAsync(id);
+            
+            if (report == null)
+            {
+                return NotFound();
+            }
+
+            if (!report.IsExportable)
+            {
+                TempData["ErrorMessage"] = "Bu rapor Word'e aktarılamaz.";
+                return RedirectToAction("Index");
+            }
+
+            using (var stream = new MemoryStream())
+            {
+                using (var doc = DocX.Create(stream))
+                {
+                    // Başlık
+                    var title = doc.InsertParagraph("LABORATUVAR RAPORU")
+                        .FontSize(18)
+                        .Bold()
+                        .Alignment = Alignment.center;
+
+                    doc.InsertParagraph(); // Boş satır
+
+                    // Rapor Bilgileri
+                    doc.InsertParagraph($"Rapor No: {report.Id}").Bold();
+                    doc.InsertParagraph($"Öğrenci Adı: {report.StudentName}").FontSize(12);
+                    doc.InsertParagraph($"Deney Adı: {report.ExperimentName}").FontSize(12);
+                    doc.InsertParagraph($"Tarih: {report.Date:dd.MM.yyyy}").FontSize(12);
+                    doc.InsertParagraph($"Not: {report.Grade}").FontSize(12);
+
+                    doc.InsertParagraph(); // Boş satır
+                    doc.InsertParagraph(); // Boş satır
+
+                    // Rapor Metni
+                    doc.InsertParagraph("Rapor Metni:").Bold().FontSize(14);
+                    doc.InsertParagraph(report.Content).FontSize(11);
+
+                    doc.Save();
+                }
+
+                var content = stream.ToArray();
+                string fileName = $"{report.StudentName}_{report.ExperimentName}_{DateTime.Now:yyyyMMdd}.docx";
+
+                return File(
+                    content,
+                    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                    fileName
+                );
+            }
+        }
+
+        // 📄 WORD BELGESİNE AKTARMA FONKSİYONU (Toplu - Pages ile açılabilir)
         public async Task<IActionResult> ExportToWord()
         {
             // 1) Veritabanından tüm raporları al

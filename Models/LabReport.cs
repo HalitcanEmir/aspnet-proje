@@ -8,5 +8,6 @@ namespace LabReportApp.Models
         public DateTime Date { get; set; }
         public string Grade { get; set; } = string.Empty;
         public string Content { get; set; } = string.Empty; // Rapor metni (serbest yazı)
+        public bool IsExportable { get; set; } = true; // Excel/Word olarak indirilebilir mi?
     }
 }
